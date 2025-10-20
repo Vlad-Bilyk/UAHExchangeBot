@@ -4,7 +4,7 @@ using Telegram.Bot.Polling;
 
 var httpClient = new HttpClient();
 using var cts = new CancellationTokenSource();
-var bot = new TelegramBotClient("8491217776:AAETRybP7Tw2e41ixhy2qoI1-ZIytIKrsuo", cancellationToken: cts.Token);
+var bot = new TelegramBotClient("Token", cancellationToken: cts.Token);
 
 var exchangeRateService = new PrivatBankExchangeRateService(httpClient);
 var availableCurrencies = await exchangeRateService.GetAvailableCurrenciesAsync(cts.Token);
