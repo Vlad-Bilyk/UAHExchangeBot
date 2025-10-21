@@ -1,5 +1,8 @@
 ﻿namespace Presentation.Models;
 
+/// <summary>
+/// Represents a full response from PrivatBank exchange rate API.
+/// </summary>
 public class ExchangeRateResponse
 {
     public string? Date { get; set; }

@@ -1,4 +1,4 @@
-﻿using Presentation.Helpers;
+﻿using Presentation.Interfaces;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
@@ -8,22 +8,29 @@ namespace Presentation.Services;
 
 public class UpdateHandler : IUpdateHandler
 {
-    private readonly PrivatBankExchangeRateService _exchangeRateService;
-    private readonly HashSet<string> _availableCurrencies;
+    private readonly IExchangeRateService _exchangeRateService;
+    private readonly IExchangeRateReplyFormatter _replyFormatter;
+    private readonly IUserRequestParser _userRequestParser;
+    private readonly IReadOnlySet<string> _availableCurrencies;
 
-    public UpdateHandler(PrivatBankExchangeRateService exchangeRateService, HashSet<string> availableCurrencies)
+    public UpdateHandler(IExchangeRateService exchangeRateService, IExchangeRateReplyFormatter replyFormatter,
+        IUserRequestParser userRequestParser, IReadOnlySet<string> availableCurrencies)
     {
         _exchangeRateService = exchangeRateService ?? throw new ArgumentNullException(nameof(exchangeRateService));
+        _replyFormatter = replyFormatter ?? throw new ArgumentNullException(nameof(replyFormatter));
+        _userRequestParser = userRequestParser ?? throw new ArgumentNullException(nameof(userRequestParser));
         _availableCurrencies = availableCurrencies ?? throw new ArgumentNullException(nameof(availableCurrencies));
     }
 
+    /// <inheritdoc/>
     public Task HandleErrorAsync(ITelegramBotClient botClient, Exception exception,
         HandleErrorSource source, CancellationToken cancellationToken)
     {
-        Console.WriteLine($"Error occurred: {exception.Message}");
+        Console.Error.WriteLine($"[{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}] Error from {source}: {exception}");
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc/>
     public async Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
     {
         if (update.Type != UpdateType.Message || update.Message?.Text is null)
@@ -41,7 +48,7 @@ public class UpdateHandler : IUpdateHandler
             return;
         }
 
-        var parseResult = UserRequestParser.Parse(text, _availableCurrencies);
+        var parseResult = _userRequestParser.Parse(text, _availableCurrencies);
 
         if (!parseResult.IsValid)
         {
@@ -57,7 +64,7 @@ public class UpdateHandler : IUpdateHandler
             return;
         }
 
-        var reply = ExchangeRateReplyFormatter.Format(parseResult.Currency, parseResult.Date, rate);
+        var reply = _replyFormatter.Format(parseResult.Currency, parseResult.Date, rate);
 
         await botClient.SendMessage(message.Chat.Id, reply, cancellationToken: cancellationToken);
     }

@@ -1,15 +1,18 @@
-﻿using Presentation.Services;
+﻿using Presentation.Helpers;
+using Presentation.Services;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
 
-var httpClient = new HttpClient();
+using var httpClient = new HttpClient();
 using var cts = new CancellationTokenSource();
 var bot = new TelegramBotClient("Token", cancellationToken: cts.Token);
 
 var exchangeRateService = new PrivatBankExchangeRateService(httpClient);
+var replyFormatter = new ExchangeRateReplyFormatter();
+var userRequestParser = new UserRequestParser();
 var availableCurrencies = await exchangeRateService.GetAvailableCurrenciesAsync(cts.Token);
 
-var handler = new UpdateHandler(exchangeRateService, availableCurrencies);
+var handler = new UpdateHandler(exchangeRateService, replyFormatter, userRequestParser, availableCurrencies);
 
 var receiverOptions = new ReceiverOptions
 {

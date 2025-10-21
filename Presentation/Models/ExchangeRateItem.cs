@@ -1,5 +1,8 @@
 ﻿namespace Presentation.Models;
 
+/// <summary>
+/// Represents an exchange rate item for a specific currency.
+/// </summary>
 public class ExchangeRateItem
 {
     public string? BaseCurrency { get; set; }
