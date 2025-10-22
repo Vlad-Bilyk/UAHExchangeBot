@@ -1,11 +1,19 @@
-﻿using Presentation.Helpers;
+﻿using Microsoft.Extensions.Configuration;
+using Presentation.Helpers;
 using Presentation.Services;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
 
+var config = new ConfigurationBuilder()
+    .AddUserSecrets<Program>()
+    .Build();
+
+var token = config["Telegram:BotToken"];
+
 using var httpClient = new HttpClient();
 using var cts = new CancellationTokenSource();
-var bot = new TelegramBotClient("Token", cancellationToken: cts.Token);
+
+var bot = new TelegramBotClient(token, cancellationToken: cts.Token);
 
 var exchangeRateService = new PrivatBankExchangeRateService(httpClient);
 var replyFormatter = new ExchangeRateReplyFormatter();
