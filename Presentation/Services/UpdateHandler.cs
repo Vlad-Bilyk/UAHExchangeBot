@@ -12,14 +12,16 @@ public class UpdateHandler : IUpdateHandler
     private readonly IExchangeRateReplyFormatter _replyFormatter;
     private readonly IUserRequestParser _userRequestParser;
     private readonly IReadOnlySet<string> _availableCurrencies;
+    private readonly IBotMessenger _botMessenger;
 
     public UpdateHandler(IExchangeRateService exchangeRateService, IExchangeRateReplyFormatter replyFormatter,
-        IUserRequestParser userRequestParser, IReadOnlySet<string> availableCurrencies)
+        IUserRequestParser userRequestParser, IReadOnlySet<string> availableCurrencies, IBotMessenger botMessenger)
     {
         _exchangeRateService = exchangeRateService ?? throw new ArgumentNullException(nameof(exchangeRateService));
         _replyFormatter = replyFormatter ?? throw new ArgumentNullException(nameof(replyFormatter));
         _userRequestParser = userRequestParser ?? throw new ArgumentNullException(nameof(userRequestParser));
         _availableCurrencies = availableCurrencies ?? throw new ArgumentNullException(nameof(availableCurrencies));
+        _botMessenger = botMessenger ?? throw new ArgumentNullException(nameof(botMessenger));
     }
 
     /// <inheritdoc/>
@@ -43,8 +45,8 @@ public class UpdateHandler : IUpdateHandler
 
         if (text.Equals("/start", StringComparison.OrdinalIgnoreCase))
         {
-            await botClient.SendMessage(message.Chat.Id, "Привіт! Надішліть запит у форматі: USD 12.08.2025\n" +
-                "Я покажу курс до гривні на цю дату.", cancellationToken: cancellationToken);
+            await _botMessenger.SendAsync(message.Chat.Id, "Привіт! Надішліть запит у форматі: USD 20.10.2025\n" +
+                "Я покажу курс до гривні на цю дату.", cancellationToken);
             return;
         }
 
@@ -52,20 +54,18 @@ public class UpdateHandler : IUpdateHandler
 
         if (!parseResult.IsValid)
         {
-            await botClient.SendMessage(message.Chat.Id, parseResult.ErrorMessage!, cancellationToken: cancellationToken);
+            await _botMessenger.SendAsync(message.Chat.Id, parseResult.ErrorMessage!, cancellationToken);
             return;
         }
 
         var rate = await _exchangeRateService.GetRateAsync(parseResult.Currency, parseResult.Date, cancellationToken);
         if (rate == null)
         {
-            await botClient.SendMessage(message.Chat.Id, $"Дані для {parseResult.Currency} на {parseResult.Date} не знайдені",
-                cancellationToken: cancellationToken);
+            await _botMessenger.SendAsync(message.Chat.Id, $"Дані для {parseResult.Currency} на {parseResult.Date} не знайдені", cancellationToken);
             return;
         }
 
         var reply = _replyFormatter.Format(parseResult.Currency, parseResult.Date, rate);
-
-        await botClient.SendMessage(message.Chat.Id, reply, cancellationToken: cancellationToken);
+        await _botMessenger.SendAsync(message.Chat.Id, reply, cancellationToken);
     }
 }

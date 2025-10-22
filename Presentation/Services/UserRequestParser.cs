@@ -2,7 +2,7 @@
 using Presentation.Models;
 using System.Globalization;
 
-namespace Presentation.Helpers;
+namespace Presentation.Services;
 
 /// <summary>
 /// Parses user input to extract currency code and date for exchange rate queries.

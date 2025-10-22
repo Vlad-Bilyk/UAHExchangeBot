@@ -2,7 +2,7 @@
 using Presentation.Models;
 using System.Text;
 
-namespace Presentation.Helpers;
+namespace Presentation.Services;
 
 /// <summary>
 /// Formats exchange rate information into a user-friendly text message.
