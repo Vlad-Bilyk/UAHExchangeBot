@@ -1,14 +1,15 @@
-﻿using Microsoft.Extensions.Configuration;
-using Presentation.Helpers;
+﻿using Presentation.Helpers;
 using Presentation.Services;
+using System.Configuration;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
 
-var config = new ConfigurationBuilder()
-    .AddUserSecrets<Program>()
-    .Build();
-
-var token = config["Telegram:BotToken"];
+var token = ConfigurationManager.AppSettings["Telegram:BotToken"];
+if (string.IsNullOrWhiteSpace(token))
+{
+    await Console.Error.WriteLineAsync("Telegram Bot Token is missing.");
+    return;
+}
 
 using var httpClient = new HttpClient();
 using var cts = new CancellationTokenSource();
