@@ -1,4 +1,5 @@
-﻿using Moq;
+﻿using Microsoft.Extensions.Logging;
+using Moq;
 using Presentation.Exceptions;
 using Presentation.Interfaces;
 using Presentation.Models;
@@ -14,6 +15,7 @@ public class UpdateHandlerTests
     private readonly Mock<IExchangeRateReplyFormatter> _replyFormatterMock;
     private readonly Mock<IUserRequestParser> _userRequestParserMock;
     private readonly Mock<IBotMessenger> _botMessengerMock;
+    private readonly Mock<ILogger<UpdateHandler>> _loggerMock;
     private readonly IReadOnlySet<string> _availableCurrencies;
     private readonly UpdateHandler _handler;
     private readonly CancellationToken _cancellationToken;
@@ -26,13 +28,15 @@ public class UpdateHandlerTests
         _botMessengerMock = new Mock<IBotMessenger>(MockBehavior.Strict);
         _availableCurrencies = new HashSet<string> { "USD", "EUR" };
         _cancellationToken = CancellationToken.None;
+        _loggerMock = new Mock<ILogger<UpdateHandler>>();
 
         _handler = new UpdateHandler(
             _exchangeRateServiceMock.Object,
             _replyFormatterMock.Object,
             _userRequestParserMock.Object,
             _availableCurrencies,
-            _botMessengerMock.Object);
+            _botMessengerMock.Object,
+            _loggerMock.Object);
     }
 
     private static Update CreateTextUpdate(string? text, long chatId = 1)
@@ -54,7 +58,7 @@ public class UpdateHandlerTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new UpdateHandler(null!, _replyFormatterMock.Object, _userRequestParserMock.Object,
-            _availableCurrencies, _botMessengerMock.Object));
+            _availableCurrencies, _botMessengerMock.Object, _loggerMock.Object));
     }
 
     [Fact]
@@ -62,7 +66,7 @@ public class UpdateHandlerTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new UpdateHandler(_exchangeRateServiceMock.Object, null!,
-            _userRequestParserMock.Object, _availableCurrencies, _botMessengerMock.Object));
+            _userRequestParserMock.Object, _availableCurrencies, _botMessengerMock.Object, _loggerMock.Object));
     }
 
     [Fact]
@@ -70,7 +74,7 @@ public class UpdateHandlerTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new UpdateHandler(_exchangeRateServiceMock.Object, _replyFormatterMock.Object,
-            null!, _availableCurrencies, _botMessengerMock.Object));
+            null!, _availableCurrencies, _botMessengerMock.Object, _loggerMock.Object));
     }
 
     [Fact]
@@ -78,7 +82,7 @@ public class UpdateHandlerTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new UpdateHandler(_exchangeRateServiceMock.Object, _replyFormatterMock.Object,
-            _userRequestParserMock.Object, null!, _botMessengerMock.Object));
+            _userRequestParserMock.Object, null!, _botMessengerMock.Object, _loggerMock.Object));
     }
 
     [Fact]
@@ -86,7 +90,15 @@ public class UpdateHandlerTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new UpdateHandler(_exchangeRateServiceMock.Object, _replyFormatterMock.Object,
-            _userRequestParserMock.Object, _availableCurrencies, null!));
+            _userRequestParserMock.Object, _availableCurrencies, null!, _loggerMock.Object));
+    }
+
+    [Fact]
+    public void Constructor_NullLogger_ThrowsArgumentNullException()
+    {
+        Assert.Throws<ArgumentNullException>(() =>
+            new UpdateHandler(_exchangeRateServiceMock.Object, _replyFormatterMock.Object,
+            _userRequestParserMock.Object, _availableCurrencies, _botMessengerMock.Object, null!));
     }
 
     #endregion

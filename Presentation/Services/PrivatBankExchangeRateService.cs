@@ -1,4 +1,5 @@
-﻿using Presentation.Exceptions;
+﻿using Microsoft.Extensions.Logging;
+using Presentation.Exceptions;
 using Presentation.Interfaces;
 using Presentation.Models;
 using System.Globalization;
@@ -13,10 +14,12 @@ public class PrivatBankExchangeRateService : IExchangeRateService
 {
     private const string _dateFormat = "dd.MM.yyyy";
     private readonly HttpClient _httpClient;
+    private readonly ILogger<PrivatBankExchangeRateService> _logger;
 
-    public PrivatBankExchangeRateService(HttpClient httpClient)
+    public PrivatBankExchangeRateService(HttpClient httpClient, ILogger<PrivatBankExchangeRateService> logger)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     /// <inheritdoc/>
@@ -27,11 +30,24 @@ public class PrivatBankExchangeRateService : IExchangeRateService
             throw new ArgumentNullException(nameof(currency));
         }
 
+        _logger.LogInformation("Requesting rate: Currency={Currency}, Date={Date}", currency, date);
+
         var rate = await GetExchangeRateAsync(date, ct)
             ?? throw new ApiUnavailableException("PrivatBank API is unavailable.");
 
-        return rate?.ExchangeRate?
+        var item = rate?.ExchangeRate?
             .FirstOrDefault(r => r.Currency?.Equals(currency, StringComparison.OrdinalIgnoreCase) == true);
+
+        if (item == null)
+        {
+            _logger.LogWarning("Rate not found in response: Currency={Currency}, Date={Date}", currency, date);
+        }
+        else
+        {
+            _logger.LogInformation("Rate found in response: Currency={Currency}, Date={Date}", currency, date);
+        }
+
+        return item;
     }
 
     /// <inheritdoc/>
@@ -39,30 +55,44 @@ public class PrivatBankExchangeRateService : IExchangeRateService
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
+        _logger.LogDebug("Loading available currencies for Date={Date}", today);
+
         var rate = await GetExchangeRateAsync(today, ct)
             ?? throw new ApiUnavailableException("PrivatBank API is unavailable.");
 
-        return rate?.ExchangeRate?
+        var currencies = rate?.ExchangeRate?
             .Select(r => r.Currency)
             .Where(c => !string.IsNullOrWhiteSpace(c))
             .Select(c => c!.ToUpperInvariant())
             .ToHashSet() ?? [];
+
+        _logger.LogInformation("PrivatBank responded with {Count} currencies", currencies.Count);
+        return currencies;
     }
 
     private async Task<ExchangeRateResponse?> GetExchangeRateAsync(DateOnly date, CancellationToken ct)
     {
         var formattedDate = date.ToString(_dateFormat, CultureInfo.InvariantCulture);
         var url = $"https://api.privatbank.ua/p24api/exchange_rates?json&date={formattedDate}";
+        _logger.LogInformation("Calling PrivatBank API for Date={Date}", date);
+
         try
         {
-            return await _httpClient.GetFromJsonAsync<ExchangeRateResponse>(url, cancellationToken: ct);
+            var response = await _httpClient.GetFromJsonAsync<ExchangeRateResponse>(url, cancellationToken: ct);
+            if (response is null)
+            {
+                _logger.LogWarning("Received null response from PrivatBank API for Date={Date}", date);
+            }
+            return response;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
+            _logger.LogWarning(ex, "PrivatBank request canceled: Date={Date}", date);
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "PrivatBank request failed for Date={Date}", date);
             return null;
         }
     }

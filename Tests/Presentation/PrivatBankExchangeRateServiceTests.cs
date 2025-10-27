@@ -1,4 +1,6 @@
-﻿using Presentation.Exceptions;
+﻿using Microsoft.Extensions.Logging;
+using Moq;
+using Presentation.Exceptions;
 using Presentation.Services;
 using System.Globalization;
 using System.Net;
@@ -16,13 +18,16 @@ public class PrivatBankExchangeRateServiceTests
         public CancellationTokenSource CancellationTokenSource { get; init; } = new();
     }
 
-    private static TestContext CreateTestContext(string json, HttpStatusCode statusCode = HttpStatusCode.OK)
+    private Mock<ILogger<PrivatBankExchangeRateService>> _loggerMock = new();
+
+    private TestContext CreateTestContext(string json, HttpStatusCode statusCode = HttpStatusCode.OK)
     {
         var handler = new TestHttpMessageHandler((_, _) =>
             Task.FromResult(TestHttpMessageHandler.JsonResponse(json, statusCode)));
 
         var client = new HttpClient(handler, disposeHandler: true);
-        var service = new PrivatBankExchangeRateService(client);
+        _loggerMock = new Mock<ILogger<PrivatBankExchangeRateService>>();
+        var service = new PrivatBankExchangeRateService(client, _loggerMock.Object);
 
         return new TestContext
         {
@@ -233,7 +238,7 @@ public class PrivatBankExchangeRateServiceTests
         });
 
         var client = new HttpClient(handler, disposeHandler: true);
-        var service = new PrivatBankExchangeRateService(client);
+        var service = new PrivatBankExchangeRateService(client, _loggerMock.Object);
         var cts = new CancellationTokenSource(10);
         var date = new DateOnly(2024, 1, 2);
 
@@ -372,7 +377,7 @@ public class PrivatBankExchangeRateServiceTests
             return TestHttpMessageHandler.JsonResponse(json);
         });
         var client = new HttpClient(handler, disposeHandler: true);
-        var service = new PrivatBankExchangeRateService(client);
+        var service = new PrivatBankExchangeRateService(client, _loggerMock.Object);
         var cts = new CancellationTokenSource(10);
 
         // Act & Assert

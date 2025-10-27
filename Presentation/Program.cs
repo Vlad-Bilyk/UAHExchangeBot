@@ -1,39 +1,62 @@
-﻿using Presentation.Helpers;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Presentation.Helpers;
+using Presentation.Interfaces;
 using Presentation.Services;
+using Serilog;
 using System.Configuration;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
 
-var token = ConfigurationManager.AppSettings["Telegram:BotToken"];
-if (string.IsNullOrWhiteSpace(token))
+var host = Host.CreateDefaultBuilder(args)
+    .UseSerilog((context, services, configuration) =>
+    {
+        configuration
+        .MinimumLevel.Information()
+        .Enrich.FromLogContext()
+        .WriteTo.Console()
+        .WriteTo.File(
+            path: "logs/app-.log",
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 7,
+            shared: true);
+    })
+    .ConfigureServices((context, services) =>
+    {
+        services.AddHttpClient();
+        services.AddHttpClient<IExchangeRateService, PrivatBankExchangeRateService>();
+
+        services.AddSingleton<ITelegramBotClient>(sp =>
+        {
+            var token = ConfigurationManager.AppSettings["Telegram:BotToken"];
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                throw new InvalidOperationException("Telegram bot token is missing");
+            }
+            return new TelegramBotClient(token);
+        });
+
+        services.AddSingleton<IExchangeRateReplyFormatter, ExchangeRateReplyFormatter>();
+        services.AddSingleton<IUserRequestParser, UserRequestParser>();
+        services.AddSingleton<IBotMessenger, BotMessenger>();
+
+        services.AddSingleton<IReadOnlySet<string>>(_ => new HashSet<string>());
+        services.AddSingleton<IUpdateHandler, UpdateHandler>();
+        services.AddHostedService<BotHostedService>();
+    })
+    .Build();
+
+try
 {
-    await Console.Error.WriteLineAsync("Telegram Bot Token is missing.");
-    return;
+    Log.Information("App starting...");
+    await host.RunAsync();
+    Log.Information("App is shutting down...");
 }
-
-using var httpClient = new HttpClient();
-using var cts = new CancellationTokenSource();
-
-var bot = new TelegramBotClient(token, cancellationToken: cts.Token);
-
-var exchangeRateService = new PrivatBankExchangeRateService(httpClient);
-var replyFormatter = new ExchangeRateReplyFormatter();
-var userRequestParser = new UserRequestParser();
-var botMessenger = new BotMessenger(bot);
-
-var handler = new UpdateHandler(exchangeRateService, replyFormatter, userRequestParser, new HashSet<string>(), botMessenger);
-
-var receiverOptions = new ReceiverOptions
+catch (Exception ex)
 {
-    AllowedUpdates = []
-};
-
-bot.StartReceiving(
-    updateHandler: handler,
-    receiverOptions: receiverOptions,
-    cancellationToken: cts.Token);
-
-var me = await bot.GetMe();
-Console.WriteLine($"@{me.Username} is running... Press Enter to terminate");
-Console.ReadLine();
-await cts.CancelAsync();
+    Log.Fatal(ex, "Unhandled exception occured.");
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}
