@@ -1,4 +1,5 @@
 ﻿using Moq;
+using Presentation.Exceptions;
 using Presentation.Interfaces;
 using Presentation.Models;
 using Presentation.Services;
@@ -195,7 +196,7 @@ public class UpdateHandlerTests
             .Returns(parseResult);
 
         _exchangeRateServiceMock
-            .Setup(s => s.GetRateAsync(currency, date, It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetExchangeRateItemAsync(currency, date, It.IsAny<CancellationToken>()))
             .ReturnsAsync((ExchangeRateItem?)null);
 
         _botMessengerMock
@@ -213,7 +214,7 @@ public class UpdateHandlerTests
             It.Is<CancellationToken>(c => c == _cancellationToken)),
             Times.Once);
 
-        _exchangeRateServiceMock.Verify(s => s.GetRateAsync(currency, date, _cancellationToken), Times.Once);
+        _exchangeRateServiceMock.Verify(s => s.GetExchangeRateItemAsync(currency, date, _cancellationToken), Times.Once);
         _userRequestParserMock.Verify(p => p.Parse(update.Message!.Text!, _availableCurrencies), Times.Once);
     }
 
@@ -254,7 +255,7 @@ public class UpdateHandlerTests
             .Returns(parseResult);
 
         _exchangeRateServiceMock
-            .Setup(s => s.GetRateAsync(currency, date, It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetExchangeRateItemAsync(currency, date, It.IsAny<CancellationToken>()))
             .ReturnsAsync(rate);
 
         _replyFormatterMock
@@ -271,9 +272,53 @@ public class UpdateHandlerTests
         await _handler.HandleUpdateAsync(null!, update, _cancellationToken);
 
         // Assert
-        _exchangeRateServiceMock.Verify(s => s.GetRateAsync(currency, date, _cancellationToken), Times.Once);
+        _exchangeRateServiceMock.Verify(s => s.GetExchangeRateItemAsync(currency, date, _cancellationToken), Times.Once);
         _replyFormatterMock.Verify(f => f.Format(currency, date, rate), Times.Once);
         _botMessengerMock.Verify(m => m.SendAsync(chatId, formatted, It.Is<CancellationToken>(c => c == _cancellationToken)), Times.Once);
+        _userRequestParserMock.Verify(p => p.Parse(update.Message!.Text!, _availableCurrencies), Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleUpdateAsync_ServiceUnavailable_SendServiceUnavailableMessage()
+    {
+        // Arrange
+        var chatId = 100L;
+        var update = CreateTextUpdate("EUR 20.10.2025", chatId);
+        var date = new DateOnly(2025, 10, 20);
+        const string currency = "EUR";
+
+        var parseResult = new UserRequestParseResult
+        (
+            IsValid: true,
+            Currency: currency,
+            Date: date,
+            ErrorMessage: null
+        );
+
+        _userRequestParserMock
+            .Setup(p => p.Parse(update.Message!.Text!, _availableCurrencies))
+            .Returns(parseResult);
+
+        _exchangeRateServiceMock
+            .Setup(s => s.GetExchangeRateItemAsync(currency, date, It.IsAny<CancellationToken>()))
+            .Throws(new ApiUnavailableException("PrivatBank API is unavailable."));
+
+        _botMessengerMock
+            .Setup(m => m.SendAsync(chatId,
+                It.Is<string>(s => s.Contains("Наразі сервіс не доступний.")),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        // Act
+        await _handler.HandleUpdateAsync(null!, update, _cancellationToken);
+
+        // Assert
+        _botMessengerMock.Verify(m => m.SendAsync(chatId,
+            It.Is<string>(s => s.Contains("Наразі сервіс не доступний.")),
+            It.Is<CancellationToken>(c => c == _cancellationToken)),
+            Times.Once);
+
+        _exchangeRateServiceMock.Verify(s => s.GetExchangeRateItemAsync(currency, date, _cancellationToken), Times.Once);
         _userRequestParserMock.Verify(p => p.Parse(update.Message!.Text!, _availableCurrencies), Times.Once);
     }
 

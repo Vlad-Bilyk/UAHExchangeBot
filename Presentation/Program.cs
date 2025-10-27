@@ -19,10 +19,9 @@ var bot = new TelegramBotClient(token, cancellationToken: cts.Token);
 var exchangeRateService = new PrivatBankExchangeRateService(httpClient);
 var replyFormatter = new ExchangeRateReplyFormatter();
 var userRequestParser = new UserRequestParser();
-var availableCurrencies = await exchangeRateService.GetAvailableCurrenciesAsync(cts.Token);
 var botMessenger = new BotMessenger(bot);
 
-var handler = new UpdateHandler(exchangeRateService, replyFormatter, userRequestParser, availableCurrencies, botMessenger);
+var handler = new UpdateHandler(exchangeRateService, replyFormatter, userRequestParser, new HashSet<string>(), botMessenger);
 
 var receiverOptions = new ReceiverOptions
 {

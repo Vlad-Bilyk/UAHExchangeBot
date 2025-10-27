@@ -14,7 +14,7 @@ public interface IExchangeRateService
     /// <param name="date">Date for which the rate is requested.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>An <see cref="ExchangeRateItem"/> with rate details, or null if data not found.</returns>
-    Task<ExchangeRateItem?> GetRateAsync(string currency, DateOnly date, CancellationToken ct);
+    Task<ExchangeRateItem?> GetExchangeRateItemAsync(string currency, DateOnly date, CancellationToken ct);
 
     /// <summary>
     /// Retrieves the set of all available currency codes supported by the service.

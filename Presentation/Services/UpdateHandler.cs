@@ -1,4 +1,5 @@
-﻿using Presentation.Interfaces;
+﻿using Presentation.Exceptions;
+using Presentation.Interfaces;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
@@ -6,13 +7,16 @@ using Telegram.Bot.Types.Enums;
 
 namespace Presentation.Services;
 
+/// <summary>
+/// 
+/// </summary>
 public class UpdateHandler : IUpdateHandler
 {
     private readonly IExchangeRateService _exchangeRateService;
     private readonly IExchangeRateReplyFormatter _replyFormatter;
     private readonly IUserRequestParser _userRequestParser;
-    private readonly IReadOnlySet<string> _availableCurrencies;
     private readonly IBotMessenger _botMessenger;
+    private IReadOnlySet<string> _availableCurrencies;
 
     public UpdateHandler(IExchangeRateService exchangeRateService, IExchangeRateReplyFormatter replyFormatter,
         IUserRequestParser userRequestParser, IReadOnlySet<string> availableCurrencies, IBotMessenger botMessenger)
@@ -41,7 +45,26 @@ public class UpdateHandler : IUpdateHandler
         }
 
         var message = update.Message;
-        var text = message.Text.Trim();
+
+        try
+        {
+            await ProcessMessageAsync(message, cancellationToken);
+        }
+        catch (ApiUnavailableException)
+        {
+            await _botMessenger.SendAsync(message.Chat.Id,
+                "Наразі сервіс не доступний. Спробуйте пізніше.", cancellationToken);
+        }
+        catch (Exception)
+        {
+            await _botMessenger.SendAsync(message.Chat.Id,
+                "Вибачте, сталася помилка. Спробуйте пізніше.", cancellationToken);
+        }
+    }
+
+    private async Task ProcessMessageAsync(Message message, CancellationToken cancellationToken)
+    {
+        var text = message!.Text!.Trim();
 
         if (text.Equals("/start", StringComparison.OrdinalIgnoreCase))
         {
@@ -50,7 +73,9 @@ public class UpdateHandler : IUpdateHandler
             return;
         }
 
-        var parseResult = _userRequestParser.Parse(text, _availableCurrencies);
+        var availableCurrencies = await GetAvailableCurrenciesAsync(cancellationToken);
+
+        var parseResult = _userRequestParser.Parse(text, availableCurrencies);
 
         if (!parseResult.IsValid)
         {
@@ -58,14 +83,26 @@ public class UpdateHandler : IUpdateHandler
             return;
         }
 
-        var rate = await _exchangeRateService.GetRateAsync(parseResult.Currency, parseResult.Date, cancellationToken);
+        var rate = await _exchangeRateService.GetExchangeRateItemAsync(parseResult.Currency, parseResult.Date, cancellationToken);
         if (rate == null)
         {
-            await _botMessenger.SendAsync(message.Chat.Id, $"Дані для {parseResult.Currency} на {parseResult.Date} не знайдені", cancellationToken);
+            await _botMessenger.SendAsync(message.Chat.Id,
+                $"Дані для {parseResult.Currency} на {parseResult.Date} не знайдені.", cancellationToken);
             return;
         }
 
         var reply = _replyFormatter.Format(parseResult.Currency, parseResult.Date, rate);
         await _botMessenger.SendAsync(message.Chat.Id, reply, cancellationToken);
+    }
+
+    private async Task<IReadOnlySet<string>> GetAvailableCurrenciesAsync(CancellationToken cancellationToken)
+    {
+        if (_availableCurrencies.Count != 0)
+        {
+            return _availableCurrencies;
+        }
+
+        _availableCurrencies = await _exchangeRateService.GetAvailableCurrenciesAsync(cancellationToken);
+        return _availableCurrencies;
     }
 }

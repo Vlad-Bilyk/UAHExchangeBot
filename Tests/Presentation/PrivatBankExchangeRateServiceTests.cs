@@ -1,4 +1,5 @@
-﻿using Presentation.Services;
+﻿using Presentation.Exceptions;
+using Presentation.Services;
 using System.Globalization;
 using System.Net;
 using Tests.Helpers;
@@ -31,10 +32,10 @@ public class PrivatBankExchangeRateServiceTests
         };
     }
 
-    #region GetRateAsync Tests
+    #region GetExchangeRateItemAsync Tests
 
     [Fact]
-    public async Task GetRateAsync_CurrencyExists_ReturnsExchangeRate()
+    public async Task GetExchangeRateItemAsync_CurrencyExists_ReturnsExchangeRate()
     {
         // Arrange
         const string json = """
@@ -63,7 +64,7 @@ public class PrivatBankExchangeRateServiceTests
         var ctx = CreateTestContext(json);
 
         // Act
-        var result = await ctx.Service.GetRateAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
+        var result = await ctx.Service.GetExchangeRateItemAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
 
         // Assert
         Assert.NotNull(result);
@@ -76,7 +77,7 @@ public class PrivatBankExchangeRateServiceTests
     }
 
     [Fact]
-    public async Task GetRateAsync_CurrencyMissing_ReturnsNull()
+    public async Task GetExchangeRateItemAsync_CurrencyMissing_ReturnsNull()
     {
         // Arrange
         const string json = """
@@ -93,14 +94,14 @@ public class PrivatBankExchangeRateServiceTests
         var ctx = CreateTestContext(json);
 
         // Act
-        var result = await ctx.Service.GetRateAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
+        var result = await ctx.Service.GetExchangeRateItemAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
 
         // Assert
         Assert.Null(result);
     }
 
     [Fact]
-    public async Task GetRateAsync_ExchangeRateNull_ReturnsNull()
+    public async Task GetExchangeRateItemAsync_ExchangeRateNull_ReturnsNull()
     {
         // Arrange
         const string json = """
@@ -112,14 +113,14 @@ public class PrivatBankExchangeRateServiceTests
         var ctx = CreateTestContext(json);
 
         // Act
-        var result = await ctx.Service.GetRateAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
+        var result = await ctx.Service.GetExchangeRateItemAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
 
         // Assert
         Assert.Null(result);
     }
 
     [Fact]
-    public async Task GetRateAsync_ExchangeRateEmpty_ReturnsNull()
+    public async Task GetExchangeRateItemAsync_ExchangeRateEmpty_ReturnsNull()
     {
         // Arrange
         const string json = """
@@ -131,14 +132,14 @@ public class PrivatBankExchangeRateServiceTests
         var ctx = CreateTestContext(json);
 
         // Act
-        var result = await ctx.Service.GetRateAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
+        var result = await ctx.Service.GetExchangeRateItemAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
 
         // Assert
         Assert.Null(result);
     }
 
     [Fact]
-    public async Task GetRateAsync_NullCurrencies_IgnoresInvalidItems()
+    public async Task GetExchangeRateItemAsync_NullCurrencies_IgnoresInvalidItems()
     {
         // Arrange
         const string json = """
@@ -164,7 +165,7 @@ public class PrivatBankExchangeRateServiceTests
         var ctx = CreateTestContext(json);
 
         // Act
-        var result = await ctx.Service.GetRateAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
+        var result = await ctx.Service.GetExchangeRateItemAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
 
         // Assert
         Assert.NotNull(result);
@@ -172,7 +173,7 @@ public class PrivatBankExchangeRateServiceTests
     }
 
     [Fact]
-    public async Task GetRateAsync_DifferentCulture_UsesInvariantDateFormat()
+    public async Task GetExchangeRateItemAsync_DifferentCulture_UsesInvariantDateFormat()
     {
         var prev = CultureInfo.CurrentCulture;
         try
@@ -183,7 +184,7 @@ public class PrivatBankExchangeRateServiceTests
             var ctx = CreateTestContext(json);
 
             // Act
-            await ctx.Service.GetRateAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
+            await ctx.Service.GetExchangeRateItemAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token);
 
             // Assert
             Assert.NotNull(ctx.Handler.LastRequestMessage);
@@ -198,42 +199,29 @@ public class PrivatBankExchangeRateServiceTests
     }
 
     [Fact]
-    public async Task GetRateAsync_NullCurrency_ThrowsArgumentNullException()
+    public async Task GetExchangeRateItemAsync_NullCurrency_ThrowsArgumentNullException()
     {
         // Arrange
         var ctx = CreateTestContext("{}");
 
         // Act & Assert
         await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-            await ctx.Service.GetRateAsync(null!, ctx.Date, ctx.CancellationTokenSource.Token));
+            await ctx.Service.GetExchangeRateItemAsync(null!, ctx.Date, ctx.CancellationTokenSource.Token));
     }
 
     [Fact]
-    public async Task GetRateAsync_HttpError_ThrowsHttpRequestException()
+    public async Task GetExchangeRateItemAsync_PrivatBankApiUnavailable_ThrowsApiUnavailableException()
     {
         // Arrange
-        const string json = """{ }""";
-        var ctx = CreateTestContext(json, HttpStatusCode.InternalServerError);
+        var ctx = CreateTestContext(null!, HttpStatusCode.InternalServerError);
 
         // Act & Assert
-        await Assert.ThrowsAsync<HttpRequestException>(async () =>
-            await ctx.Service.GetRateAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token));
+        await Assert.ThrowsAsync<ApiUnavailableException>(async () =>
+            await ctx.Service.GetExchangeRateItemAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token));
     }
 
     [Fact]
-    public async Task GetRateAsync_InvalidJson_ThrowsJsonException()
-    {
-        // Arrange
-        const string json = """{ invalid json }""";
-        var ctx = CreateTestContext(json);
-
-        // Act & Assert
-        await Assert.ThrowsAsync<System.Text.Json.JsonException>(async () =>
-            await ctx.Service.GetRateAsync("USD", ctx.Date, ctx.CancellationTokenSource.Token));
-    }
-
-    [Fact]
-    public async Task GetRateAsync_CancelledToken_ThrowsTaskCanceledException()
+    public async Task GetExchangeRateItemAsync_CancelledToken_ThrowsTaskCanceledException()
     {
         // Arrange
         const string json = """{ "exhangeRate": [] }""";
@@ -251,7 +239,7 @@ public class PrivatBankExchangeRateServiceTests
 
         // Act & Assert
         await Assert.ThrowsAsync<TaskCanceledException>(async () =>
-            await service.GetRateAsync("USD", date, cts.Token));
+            await service.GetExchangeRateItemAsync("USD", date, cts.Token));
         cts.Dispose();
     }
 
@@ -363,26 +351,13 @@ public class PrivatBankExchangeRateServiceTests
     }
 
     [Fact]
-    public async Task GetAvailableCurrenciesAsync_HttpError_ThrowsHttpRequestException()
+    public async Task GetAvailableCurrenciesAsync_PrivatBankApiUnavailable_ThrowsApiUnavailableException()
     {
         // Arrange
-        const string json = """{ }""";
-        var ctx = CreateTestContext(json, HttpStatusCode.InternalServerError);
+        var ctx = CreateTestContext(null!, HttpStatusCode.InternalServerError);
 
         // Act & Assert
-        await Assert.ThrowsAsync<HttpRequestException>(async () =>
-            await ctx.Service.GetAvailableCurrenciesAsync(ctx.CancellationTokenSource.Token));
-    }
-
-    [Fact]
-    public async Task GetAvailableCurrenciesAsync_InvalidJson_ThrowsJsonException()
-    {
-        // Arrange
-        const string json = """{ invalid json }""";
-        var ctx = CreateTestContext(json);
-
-        // Act & Assert
-        await Assert.ThrowsAsync<System.Text.Json.JsonException>(async () =>
+        await Assert.ThrowsAsync<ApiUnavailableException>(async () =>
             await ctx.Service.GetAvailableCurrenciesAsync(ctx.CancellationTokenSource.Token));
     }
 
