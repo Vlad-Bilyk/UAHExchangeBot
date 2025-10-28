@@ -76,13 +76,21 @@ public class UpdateHandler : IUpdateHandler
         if (text.Equals("/start", StringComparison.OrdinalIgnoreCase))
         {
             _logger.LogInformation("Handled /start command");
-            await _botMessenger.SendAsync(message.Chat.Id, "Привіт! Надішліть запит у форматі: USD 20.10.2025\n" +
-                "Я покажу курс до гривні на цю дату.", cancellationToken);
+            var todayCurrencies = await GetAvailableCurrenciesAsync(cancellationToken);
+            var messageText = BuildStartMessage(todayCurrencies);
+            await _botMessenger.SendAsync(message.Chat.Id, messageText, cancellationToken);
+            return;
+        }
+
+        if (text.Equals("/curr", StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogInformation("Handled /curr command");
+            var messageText = BuildCurrenciesMessage();
+            await _botMessenger.SendAsync(message.Chat.Id, messageText, cancellationToken);
             return;
         }
 
         var availableCurrencies = await GetAvailableCurrenciesAsync(cancellationToken);
-
         var parseResult = _userRequestParser.Parse(text, availableCurrencies);
 
         if (!parseResult.IsValid)
@@ -120,5 +128,26 @@ public class UpdateHandler : IUpdateHandler
         _availableCurrencies = await _exchangeRateService.GetAvailableCurrenciesAsync(cancellationToken);
         _logger.LogInformation("Available currencies loaded. Count={Count}", _availableCurrencies.Count);
         return _availableCurrencies;
+    }
+
+    private static string BuildStartMessage(IReadOnlySet<string> todayCurrencies)
+    {
+        var sample = string.Join(", ", todayCurrencies.Take(10));
+        var extra = todayCurrencies.Count > 10 ? $"...і ще {todayCurrencies.Count - 10} валют." +
+            $" Надішліть /curr, щоб побачити всі." : "";
+
+        return "Привіт! Надішліть запит у форматі: \"USD 20.10.2025\" або просто \"USD\"\n" +
+            "Я покажу курс до гривні на сьогодні або на вказану дату.\n\n" +
+            $"Доступні валюти:\n{sample}\n{extra}";
+    }
+
+    private static string BuildCurrenciesMessage()
+    {
+        var lines = CurrencyCatalog.CurrenciesFullNamesUa
+            .OrderBy(x => x.Key)
+            .Select(x => $"{x.Key} - {x.Value}");
+
+        return $"Доступні валюти (актуально на 28.10.2025):\n\n" +
+            string.Join('\n', lines);
     }
 }

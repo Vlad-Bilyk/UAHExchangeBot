@@ -150,6 +150,36 @@ public class UpdateHandlerTests
         _replyFormatterMock.VerifyNoOtherCalls();
     }
 
+    [Theory]
+    [InlineData("/curr")]
+    [InlineData("/CURR")]
+    [InlineData("/Curr")]
+    [InlineData(" /curr ")]
+    public async Task HandleUpdateAsync_CurrCommand_SendsCurrenciesList(string command)
+    {
+        // Arrange
+        var chatId = 123L;
+        var update = CreateTextUpdate(command, chatId);
+
+        _botMessengerMock.Setup(m => m.SendAsync(chatId,
+            It.Is<string>(s => s.Contains("Доступні валюти") && s.Contains("USD - Долар США")),
+            It.Is<CancellationToken>(c => c == _cancellationToken)))
+            .Returns(Task.CompletedTask);
+
+        // Act
+        await _handler.HandleUpdateAsync(null!, update, _cancellationToken);
+
+        // Assert
+        _botMessengerMock.Verify(m => m.SendAsync(chatId,
+            It.Is<string>(s => s.Contains("Доступні валюти") && s.Contains("USD - Долар США")),
+            It.Is<CancellationToken>(c => c == _cancellationToken)),
+            Times.Once);
+
+        _exchangeRateServiceMock.VerifyNoOtherCalls();
+        _userRequestParserMock.VerifyNoOtherCalls();
+        _replyFormatterMock.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task HandleUpdateAsync_InvalidRequest_SendsErrorMessage()
     {

@@ -9,7 +9,8 @@ namespace Presentation.Services;
 /// </summary>
 public class UserRequestParser : IUserRequestParser
 {
-    private const int _expectedPartsCount = 2;
+    private const int _expectedOnlyCurrencyPart = 1;
+    private const int _expectedCurrencyAndDateParts = 2;
     private const string _dateFormat = "dd.MM.yyyy";
 
     /// <inheritdoc/>
@@ -24,19 +25,26 @@ public class UserRequestParser : IUserRequestParser
         }
 
         var parts = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != _expectedPartsCount)
+        if (parts.Length != _expectedOnlyCurrencyPart && parts.Length != _expectedCurrencyAndDateParts)
         {
             return new(IsValid: false,
                 Currency: string.Empty, Date: default,
-                ErrorMessage: "Некоректний формат запиту. Використовуйте формат: USD 12.08.2025");
+                ErrorMessage: "Некоректний формат запиту. Використовуйте формат: \"USD 12.08.2025\" або \"USD\"");
         }
 
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var currency = parts[0].ToUpperInvariant();
-        if (!availableCurrencies.Contains(currency))
+
+        if (availableCurrencies.Contains(currency) && parts.Length == _expectedOnlyCurrencyPart)
+        {
+            return new(IsValid: true, Currency: currency, Date: today, ErrorMessage: null);
+        }
+        else if (!availableCurrencies.Contains(currency))
         {
             return new(IsValid: false,
                 Currency: currency, Date: default,
-                ErrorMessage: $"Невідома валюта: '{currency}'. Доступні валюти: {string.Join(", ", availableCurrencies.OrderBy(x => x))}");
+                ErrorMessage: $"Невідома валюта: '{currency}'. Доступні валюти: {string.Join(", ", availableCurrencies.OrderBy(x => x))}\n" +
+                "Надішліть /curr, щоб отримати детальну інформацію.");
         }
 
         if (!DateOnly.TryParseExact(parts[1], _dateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
@@ -46,7 +54,6 @@ public class UserRequestParser : IUserRequestParser
                 ErrorMessage: $"Некоректний формат дати. Використовуйте формат: {_dateFormat} (наприклад, 12.08.2025)");
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         if (date > today)
         {
             return new(IsValid: false,
